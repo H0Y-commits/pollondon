@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RouteHealth · Prototype</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --sidebar: 390px;
+  --text: #111827;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --bg: #f9fafb;
+  --white: #fff;
+  --proto-red: #dc2626;
+  --health-green: #059669;
+}
+
+html, body { height: 100%; overflow: hidden; font-family: 'DM Sans', sans-serif; background: #f9fafb; }
+
+/* ── PROTOTYPE BANNER ── */
+.proto-banner {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 9999;
+  background: var(--proto-red);
+  color: #fff;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 6px 12px;
+  font-weight: 500;
+}
+
+/* ── MAIN LAYOUT ── */
+#app {
+  display: flex;
+  height: 100vh;
+  padding-top: 29px; /* banner height */
+}
+
+/* ── SIDEBAR ── */
+#sidebar {
+  width: var(--sidebar);
+  flex-shrink: 0;
+  background: var(--white);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  z-index: 1000;
+  box-shadow: 2px 0 16px rgba(0,0,0,0.07);
+  overflow: hidden;
+}
+
+.sidebar-top {
+  padding: 16px 18px 0;
+  flex-shrink: 0;
+}
+
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.wordmark-text {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: var(--text);
+}
+
+.wordmark-text span { color: var(--health-green); }
+
+.proto-tag {
+  font-family: 'DM Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--proto-red);
+  background: #fee2e2;
+  border: 1px solid #fca5a5;
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+
+/* Journey selector */
+.journey-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.journey-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.journey-dot {
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 2px solid var(--white);
+  box-shadow: 0 0 0 2px currentColor;
+}
+
+.journey-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  flex: 1;
+}
+
+.journey-fixed-tag {
+  font-family: 'DM Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--muted);
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 7px;
+  text-transform: uppercase;
+}
+
+.journey-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+.journey-line {
+  width: 1.5px;
+  height: 16px;
+  background: var(--border);
+  margin-left: 4.5px;
+}
+
+.dest-select-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+
+.dest-select-wrap select {
+  flex: 1;
+  background: var(--white);
+  border: 1.5px solid #d1d5db;
+  border-radius: 8px;
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 7px 10px;
+  cursor: pointer;
+  outline: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 30px;
+  transition: border-color 0.15s;
+}
+
+.dest-select-wrap select:focus { border-color: var(--health-green); }
+
+/* ── MODE TABS ── */
+.mode-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  padding: 0 4px;
+}
+
+.mode-tab {
+  flex: 1;
+  padding: 8px 4px 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  border: none;
+  border-bottom: 2.5px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.mode-tab .ti { font-size: 17px; line-height: 1; }
+.mode-tab:hover { color: var(--text); }
+.mode-tab.active { color: var(--text); border-bottom-color: var(--text); }
+.mode-tab.health-tab.active { color: var(--health-green); border-bottom-color: var(--health-green); }
+.mode-tab.health-tab { color: var(--health-green); font-weight: 600; }
+
+/* ── ROUTE LIST ── */
+.route-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #e5e7eb transparent;
+}
+
+.list-header {
+  font-family: 'DM Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 2px 4px 9px;
+}
+
+/* ── ROUTE CARD ── */
+.route-card {
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 7px;
+  cursor: pointer;
+  transition: box-shadow 0.15s, border-color 0.15s, transform 0.15s;
+  overflow: hidden;
+  position: relative;
+}
+
+.route-card:hover { border-color: #9ca3af; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+.route-card.selected { box-shadow: 0 0 0 2px var(--sel-color); border-color: var(--sel-color); }
+
+.card-stripe {
+  height: 3px;
+  background: var(--stripe-color);
+}
+
+.card-inner { padding: 12px 14px; }
+
+.card-row1 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+
+.card-left { display: flex; align-items: center; gap: 10px; }
+
+.card-icon {
+  font-size: 20px;
+  width: 38px; height: 38px;
+  background: var(--bg);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+
+.card-name { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+.card-time { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+
+.card-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+
+.health-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 99px;
+  letter-spacing: 0.2px;
+}
+
+.rank-num {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: #9ca3af;
+  letter-spacing: 1px;
+}
+
+/* Exposure bar */
+.exp-wrap { margin-bottom: 8px; }
+
+.exp-top {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 10px;
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+}
+
+.exp-track {
+  background: #f3f4f6;
+  border-radius: 99px;
+  height: 5px;
+  overflow: hidden;
+}
+
+.exp-fill {
+  height: 100%;
+  border-radius: 99px;
+}
+
+/* Segment pills */
+.seg-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.seg-pill {
+  font-size: 9px;
+  font-family: 'DM Mono', monospace;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 6px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.pill-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+.card-note {
+  font-size: 10px;
+  color: var(--health-green);
+  font-style: italic;
+  margin-top: 6px;
+  font-family: 'DM Mono', monospace;
+}
+
+/* ── FOOTNOTE ── */
+.footnote {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 9.5px;
+  color: #9ca3af;
+  line-height: 1.7;
+  background: var(--bg);
+  flex-shrink: 0;
+  font-family: 'DM Mono', monospace;
+}
+
+/* ── MAP ── */
+#map-wrap { flex: 1; position: relative; }
+
+#map { width: 100%; height: 100%; }
+
+/* Prototype watermark on map */
+.map-watermark {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.map-watermark-text {
+  font-family: 'DM Mono', monospace;
+  font-size: 80px;
+  font-weight: 500;
+  color: rgba(220, 38, 38, 0.065);
+  letter-spacing: 8px;
+  text-transform: uppercase;
+  transform: rotate(-30deg);
+  user-select: none;
+  white-space: nowrap;
+}
+
+/* Popup */
+.leaflet-popup-content-wrapper {
+  border-radius: 10px !important;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.15) !important;
+  font-family: 'DM Sans', sans-serif !important;
+  padding: 0 !important;
+}
+.leaflet-popup-content { margin: 0 !important; }
+.leaflet-popup-tip-container { display: none !important; }
+
+.tt { padding: 11px 15px; min-width: 190px; }
+.tt-name { font-size: 13px; font-weight: 700; color: #111; margin-bottom: 3px; }
+.tt-health { font-size: 11px; font-weight: 600; margin-bottom: 2px; }
+.tt-sub { font-size: 11px; color: #6b7280; font-family: 'DM Mono', monospace; }
+</style>
+</head>
+<body>
+
+<!-- TOP PROTOTYPE BANNER -->
+<div class="proto-banner">⚠ prototype · illustrative data only · not for navigation · do not make clinical or safety decisions based on this</div>
+
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div class="sidebar-top">
+
+      <!-- Wordmark -->
+      <div class="wordmark">
+        <span style="font-size:22px">🫁</span>
+        <div class="wordmark-text">Route<span>Health</span></div>
+        <div class="proto-tag">Prototype</div>
+      </div>
+
+      <!-- Journey input -->
+      <div class="journey-box">
+        <div class="journey-row">
+          <span class="journey-dot" style="color:#2563eb"></span>
+          <span class="journey-label">Stratford</span>
+          <span class="journey-fixed-tag">fixed origin</span>
+        </div>
+        <div class="journey-divider">
+          <div class="journey-line"></div>
+        </div>
+        <div class="journey-row">
+          <span class="journey-dot" style="color:#dc2626"></span>
+          <div class="dest-select-wrap">
+            <select id="dest-select" onchange="onDestChange()">
+              <option value="emirates">Emirates Stadium (Highbury)</option>
+              <option value="hyde_park">Hyde Park</option>
+              <option value="croydon">Croydon Central</option>
+              <option value="bermondsey">Bermondsey</option>
+              <option value="white_city">White City</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /sidebar-top -->
+
+    <!-- Mode tabs -->
+    <div class="mode-tabs">
+      <button class="mode-tab" data-tab="drive" onclick="setTab(this)">
+        <span class="ti">🚗</span>Drive
+      </button>
+      <button class="mode-tab" data-tab="transit" onclick="setTab(this)">
+        <span class="ti">🚇</span>Transit
+      </button>
+      <button class="mode-tab" data-tab="cycle" onclick="setTab(this)">
+        <span class="ti">🚲</span>Cycle
+      </button>
+      <button class="mode-tab" data-tab="walk" onclick="setTab(this)">
+        <span class="ti">🚶</span>Walk
+      </button>
+      <button class="mode-tab health-tab active" data-tab="health" onclick="setTab(this)">
+        <span class="ti">🫁</span>Health
+      </button>
+    </div>
+
+    <!-- Route list -->
+    <div class="route-list" id="route-list">
+      <div class="list-header" id="list-header">ranked by pollution exposure ↑</div>
+    </div>
+
+    <!-- Footnote -->
+    <div class="footnote">
+      PM2.5 data: Imperial College London 2024 · KCL COMEAP<br>
+      Platform dwell multipliers applied · Pace: somewhat faster (+25%) · vent ×1.4 on active modes<br>
+      WHO limit 15 µg/m³ · UK legal limit 20 µg/m³
+    </div>
+
+  </div><!-- /sidebar -->
+
+  <!-- MAP -->
+  <div id="map-wrap">
+    <div id="map"></div>
+    <div class="map-watermark">
+      <div class="map-watermark-text">PROTOTYPE</div>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ────────────────────────────────────────────────────────────────────
+// HELPERS
+// ────────────────────────────────────────────────────────────────────
+
+function health(pm25) {
+  if (pm25 <= 10)  return { label:'Excellent', color:'#059669', bg:'#d1fae5', score:95 };
+  if (pm25 <= 15)  return { label:'Good',      color:'#16a34a', bg:'#dcfce7', score:80 };
+  if (pm25 <= 25)  return { label:'Moderate',  color:'#d97706', bg:'#fef3c7', score:60 };
+  if (pm25 <= 60)  return { label:'Poor',      color:'#ea580c', bg:'#ffedd5', score:38 };
+  if (pm25 <= 150) return { label:'Very Poor', color:'#dc2626', bg:'#fee2e2', score:20 };
+  return                  { label:'Hazardous', color:'#7f1d1d', bg:'#fecdd3', score:5  };
+}
+
+// ────────────────────────────────────────────────────────────────────
+// DESTINATION DATA
+// ────────────────────────────────────────────────────────────────────
+
+const ORIGIN = { name:"Stratford", coords:[51.5416,-0.0034] };
+
+const DESTINATIONS = {
+
+  emirates: {
+    name: 'Emirates Stadium',
+    coords: [51.5549, -0.1084],
+    routes: [
+      {
+        id:'cycle', tab:'cycle', mode:'Cycle', icon:'🚲',
+        time:36, avgPM25:14, totalDose:8.4,
+        note:'Best time-health trade-off',
+        segments:[
+          {icon:'🚲',label:'Cycle via Hackney Rd',minutes:36,pm25:10,color:'#16a34a'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5435,-0.0270],[51.5460,-0.0540],[51.5492,-0.0790],[51.5522,-0.0940],[51.5549,-0.1084]]
+      },
+      {
+        id:'overground', tab:'transit', mode:'Overground (direct)', icon:'🚆',
+        time:40, avgPM25:17, totalDose:11.3,
+        note:'Direct surface route from Stratford',
+        segments:[
+          {icon:'🚶',label:'Walk to station',minutes:5,pm25:10,color:'#059669'},
+          {icon:'⏱',label:'Platform wait',minutes:4,pm25:20,color:'#6b7280'},
+          {icon:'🚆',label:'London Overground',minutes:26,pm25:20,color:'#EE7C0E',lineColor:'#EE7C0E'},
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5450,-0.0220],[51.5480,-0.0480],[51.5510,-0.0720],[51.5535,-0.0910],[51.5549,-0.1084]]
+      },
+      {
+        id:'bus', tab:'transit', mode:'Bus', icon:'🚌',
+        time:52, avgPM25:20, totalDose:17.3,
+        note:null,
+        segments:[
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'},
+          {icon:'🚌',label:'Bus 236 + 153',minutes:42,pm25:22,color:'#d97706'},
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5370,-0.0300],[51.5360,-0.0580],[51.5390,-0.0810],[51.5440,-0.0970],[51.5549,-0.1084]]
+      },
+      {
+        id:'drive', tab:'drive', mode:'Drive', icon:'🚗',
+        time:30, avgPM25:22, totalDose:11.0,
+        note:null,
+        segments:[
+          {icon:'🚗',label:'Drive via A12 / Hackney',minutes:30,pm25:25,color:'#d97706'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5388,-0.0250],[51.5365,-0.0510],[51.5385,-0.0750],[51.5440,-0.0930],[51.5549,-0.1084]]
+      },
+      {
+        id:'tube_vic', tab:'transit', mode:'Central + Victoria', icon:'🚇',
+        time:38, avgPM25:112, totalDose:70.9,
+        note:'Fastest tube option — worst air quality',
+        segments:[
+          {icon:'🚶',label:'Walk',minutes:4,pm25:10,color:'#059669'},
+          {icon:'⏱',label:'Platform wait (Central)',minutes:3,pm25:105,color:'#dc2626'},
+          {icon:'🚇',label:'Central line',minutes:12,pm25:150,color:'#E32017',lineColor:'#E32017'},
+          {icon:'⏱',label:'Change at Oxford Circus',minutes:5,pm25:105,color:'#dc2626'},
+          {icon:'🚇',label:'Victoria line',minutes:9,pm25:150,color:'#0098D4',lineColor:'#0098D4'},
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5276,-0.0548],[51.5180,-0.0825],[51.5152,-0.1415],[51.5300,-0.1378],[51.5460,-0.1038],[51.5549,-0.1084]]
+      }
+    ]
+  },
+
+  hyde_park: {
+    name: 'Hyde Park',
+    coords: [51.5074, -0.1657],
+    routes: [
+      {
+        id:'cycle', tab:'cycle', mode:'Cycle', icon:'🚲',
+        time:48, avgPM25:14, totalDose:11.2,
+        note:null,
+        segments:[
+          {icon:'🚲',label:'Cycle via CS2 / Embankment',minutes:48,pm25:10,color:'#16a34a'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5300,-0.0400],[51.5200,-0.0800],[51.5130,-0.1180],[51.5090,-0.1450],[51.5074,-0.1657]]
+      },
+      {
+        id:'bus', tab:'transit', mode:'Bus', icon:'🚌',
+        time:62, avgPM25:20, totalDose:20.7,
+        note:null,
+        segments:[
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'},
+          {icon:'🚌',label:'Bus 25 + 94',minutes:52,pm25:22,color:'#d97706'},
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5350,-0.0400],[51.5280,-0.0800],[51.5200,-0.1200],[51.5120,-0.1500],[51.5074,-0.1657]]
+      },
+      {
+        id:'drive', tab:'drive', mode:'Drive', icon:'🚗',
+        time:42, avgPM25:23, totalDose:16.1,
+        note:null,
+        segments:[
+          {icon:'🚗',label:'Drive via A11 / A4',minutes:42,pm25:25,color:'#d97706'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5380,-0.0300],[51.5300,-0.0700],[51.5220,-0.1100],[51.5120,-0.1480],[51.5074,-0.1657]]
+      },
+      {
+        id:'jubilee_bus', tab:'transit', mode:'Jubilee + Bus', icon:'🚇',
+        time:50, avgPM25:68, totalDose:56.7,
+        note:'Jubilee via Waterloo, surface bus to park',
+        segments:[
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'},
+          {icon:'⏱',label:'Platform wait (Jubilee)',minutes:3,pm25:105,color:'#dc2626'},
+          {icon:'🚇',label:'Jubilee line',minutes:22,pm25:150,color:'#A0A5A9',lineColor:'#A0A5A9'},
+          {icon:'⏱',label:'Change at Waterloo',minutes:5,pm25:105,color:'#dc2626'},
+          {icon:'🚌',label:'Bus to Hyde Park',minutes:10,pm25:22,color:'#d97706'},
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5054,-0.0235],[51.4994,-0.1135],[51.5025,-0.1527],[51.5074,-0.1657]]
+      },
+      {
+        id:'central', tab:'transit', mode:'Central line', icon:'🚇',
+        time:43, avgPM25:118, totalDose:84.7,
+        note:'Fastest transit — but underground the whole way',
+        segments:[
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'},
+          {icon:'⏱',label:'Platform wait (Central)',minutes:3,pm25:105,color:'#dc2626'},
+          {icon:'🚇',label:'Central line (mid-depth)',minutes:30,pm25:150,color:'#E32017',lineColor:'#E32017'},
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5253,-0.0336],[51.5180,-0.0825],[51.5152,-0.1415],[51.5080,-0.1610],[51.5074,-0.1657]]
+      }
+    ]
+  },
+
+  croydon: {
+    name: 'Croydon Central',
+    coords: [51.3730, -0.0988],
+    routes: [
+      {
+        id:'overground_rail', tab:'transit', mode:'Overground + Southern', icon:'🚆',
+        time:62, avgPM25:18, totalDose:18.6,
+        note:'All surface — cleanest transit option',
+        segments:[
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'},
+          {icon:'⏱',label:'Platform wait',minutes:4,pm25:20,color:'#6b7280'},
+          {icon:'🚆',label:'Overground to New Cross',minutes:20,pm25:20,color:'#EE7C0E',lineColor:'#EE7C0E'},
+          {icon:'⏱',label:'Change (surface)',minutes:5,pm25:10,color:'#6b7280'},
+          {icon:'🚆',label:'Southern to Croydon',minutes:23,pm25:20,color:'#6c9a2e',lineColor:'#6c9a2e'},
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5180,-0.0825],[51.5055,-0.0873],[51.4700,-0.0870],[51.4200,-0.0920],[51.3730,-0.0988]]
+      },
+      {
+        id:'drive', tab:'drive', mode:'Drive', icon:'🚗',
+        time:46, avgPM25:23, totalDose:17.6,
+        note:null,
+        segments:[
+          {icon:'🚗',label:'Drive via A2 / A23',minutes:46,pm25:25,color:'#d97706'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5200,-0.0300],[51.5050,-0.0500],[51.4700,-0.0720],[51.4300,-0.0870],[51.3730,-0.0988]]
+      },
+      {
+        id:'dlr_rail', tab:'transit', mode:'DLR + Southern Rail', icon:'🚇',
+        time:70, avgPM25:19, totalDose:22.2,
+        note:'Slower but stays surface-level throughout',
+        segments:[
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'},
+          {icon:'🚇',label:'DLR to Surrey Quays',minutes:18,pm25:20,color:'#00AFAD',lineColor:'#00AFAD'},
+          {icon:'⏱',label:'Change (surface)',minutes:6,pm25:10,color:'#6b7280'},
+          {icon:'🚆',label:'Overground + Southern',minutes:36,pm25:20,color:'#6c9a2e',lineColor:'#6c9a2e'},
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5054,-0.0235],[51.4900,-0.0650],[51.4600,-0.0820],[51.4200,-0.0920],[51.3730,-0.0988]]
+      },
+      {
+        id:'bus', tab:'transit', mode:'Bus', icon:'🚌',
+        time:88, avgPM25:20, totalDose:29.3,
+        note:'Long but consistent moderate exposure',
+        segments:[
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'},
+          {icon:'🚌',label:'Bus 108 + 75',minutes:78,pm25:22,color:'#d97706'},
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5280,-0.0400],[51.5050,-0.0600],[51.4700,-0.0780],[51.4300,-0.0890],[51.3730,-0.0988]]
+      }
+    ]
+  },
+
+  bermondsey: {
+    name: 'Bermondsey',
+    coords: [51.4990, -0.0635],
+    routes: [
+      {
+        id:'cycle', tab:'cycle', mode:'Cycle', icon:'🚲',
+        time:35, avgPM25:14, totalDose:8.2,
+        note:'Fastest door-to-door and cleanest',
+        segments:[
+          {icon:'🚲',label:'Cycle via A2 / cycle route',minutes:35,pm25:10,color:'#16a34a'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5300,-0.0200],[51.5180,-0.0380],[51.5070,-0.0490],[51.4990,-0.0635]]
+      },
+      {
+        id:'dlr_walk', tab:'transit', mode:'DLR + Walk', icon:'🚇',
+        time:36, avgPM25:15, totalDose:9.0,
+        note:'DLR surface rail to Bank, walk south',
+        segments:[
+          {icon:'🚶',label:'Walk to DLR',minutes:4,pm25:10,color:'#059669'},
+          {icon:'⏱',label:'Platform wait (DLR)',minutes:3,pm25:20,color:'#6b7280'},
+          {icon:'🚇',label:'DLR to Bank',minutes:17,pm25:20,color:'#00AFAD',lineColor:'#00AFAD'},
+          {icon:'🚶',label:'Walk from Bank',minutes:12,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5054,-0.0235],[51.5133,-0.0886],[51.4990,-0.0635]]
+      },
+      {
+        id:'bus', tab:'transit', mode:'Bus', icon:'🚌',
+        time:48, avgPM25:20, totalDose:16.0,
+        note:null,
+        segments:[
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'},
+          {icon:'🚌',label:'Bus 108 + 47',minutes:38,pm25:22,color:'#d97706'},
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5320,-0.0200],[51.5180,-0.0380],[51.5060,-0.0500],[51.4990,-0.0635]]
+      },
+      {
+        id:'drive', tab:'drive', mode:'Drive', icon:'🚗',
+        time:33, avgPM25:23, totalDose:12.6,
+        note:null,
+        segments:[
+          {icon:'🚗',label:'Drive via A2',minutes:33,pm25:25,color:'#d97706'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5300,-0.0150],[51.5160,-0.0290],[51.5040,-0.0468],[51.4990,-0.0635]]
+      },
+      {
+        id:'jubilee', tab:'transit', mode:'Jubilee line', icon:'🚇',
+        time:26, avgPM25:97, totalDose:42.0,
+        note:'Fastest by 10 min — but worst air quality',
+        segments:[
+          {icon:'🚶',label:'Walk to station',minutes:5,pm25:10,color:'#059669'},
+          {icon:'⏱',label:'Platform wait (Jubilee)',minutes:3,pm25:105,color:'#dc2626'},
+          {icon:'🚇',label:'Jubilee line (mid)',minutes:13,pm25:150,color:'#A0A5A9',lineColor:'#A0A5A9'},
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5270,-0.0180],[51.5100,-0.0280],[51.4990,-0.0635]]
+      }
+    ]
+  },
+
+  white_city: {
+    name: 'White City',
+    coords: [51.5098, -0.2264],
+    routes: [
+      {
+        id:'cycle', tab:'cycle', mode:'Cycle', icon:'🚲',
+        time:50, avgPM25:14, totalDose:11.7,
+        note:null,
+        segments:[
+          {icon:'🚲',label:'Cycle via Embankment / A40',minutes:50,pm25:10,color:'#16a34a'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5300,-0.0500],[51.5200,-0.1000],[51.5130,-0.1600],[51.5098,-0.2264]]
+      },
+      {
+        id:'elizabeth_circle', tab:'transit', mode:'Elizabeth + Circle', icon:'🚆',
+        time:44, avgPM25:26, totalDose:19.1,
+        note:'Mostly surface — far lower exposure than Central',
+        segments:[
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'},
+          {icon:'⏱',label:'Platform wait (Elizabeth)',minutes:3,pm25:20,color:'#6b7280'},
+          {icon:'🚆',label:'Elizabeth line to Paddington',minutes:22,pm25:20,color:'#6950A1',lineColor:'#6950A1'},
+          {icon:'⏱',label:'Change at Paddington',minutes:4,pm25:68,color:'#ea580c'},
+          {icon:'🚇',label:'Circle line (shallow)',minutes:5,pm25:80,color:'#FFD300',lineColor:'#FFD300'},
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5253,-0.0336],[51.5154,-0.1755],[51.5098,-0.2264]]
+      },
+      {
+        id:'bus', tab:'transit', mode:'Bus', icon:'🚌',
+        time:68, avgPM25:20, totalDose:22.7,
+        note:null,
+        segments:[
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'},
+          {icon:'🚌',label:'Bus 25 + 72',minutes:58,pm25:22,color:'#d97706'},
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5350,-0.0500],[51.5260,-0.1000],[51.5180,-0.1500],[51.5120,-0.1950],[51.5098,-0.2264]]
+      },
+      {
+        id:'drive', tab:'drive', mode:'Drive', icon:'🚗',
+        time:42, avgPM25:24, totalDose:16.8,
+        note:null,
+        segments:[
+          {icon:'🚗',label:'Drive via A12 / A406 / A40',minutes:42,pm25:25,color:'#d97706'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5380,-0.0400],[51.5300,-0.0900],[51.5220,-0.1400],[51.5160,-0.1900],[51.5098,-0.2264]]
+      },
+      {
+        id:'central', tab:'transit', mode:'Central line', icon:'🚇',
+        time:38, avgPM25:120, totalDose:76.0,
+        note:'Fastest — entirely underground mid-depth line',
+        segments:[
+          {icon:'🚶',label:'Walk',minutes:4,pm25:10,color:'#059669'},
+          {icon:'⏱',label:'Platform wait (Central)',minutes:3,pm25:105,color:'#dc2626'},
+          {icon:'🚇',label:'Central line (mid-depth)',minutes:26,pm25:150,color:'#E32017',lineColor:'#E32017'},
+          {icon:'🚶',label:'Walk',minutes:5,pm25:10,color:'#059669'}
+        ],
+        coords:[[51.5416,-0.0034],[51.5253,-0.0336],[51.5152,-0.1415],[51.5044,-0.2188],[51.5098,-0.2264]]
+      }
+    ]
+  }
+
+}; // end DESTINATIONS
+
+// Annotate health
+Object.values(DESTINATIONS).forEach(dest => {
+  dest.routes.forEach(r => { r.health = health(r.avgPM25); });
+});
+
+// ────────────────────────────────────────────────────────────────────
+// MAP
+// ────────────────────────────────────────────────────────────────────
+
+const map = L.map('map', { zoomControl: true })
+  .setView([51.505, -0.09], 12);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution:'© OpenStreetMap contributors © CARTO',
+  subdomains:'abcd', maxZoom:19
+}).addTo(map);
+
+const mkIcon = (color) => L.divIcon({
+  html:`<div style="width:13px;height:13px;background:${color};border:3px solid #fff;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,0.35)"></div>`,
+  iconSize:[13,13], iconAnchor:[6.5,6.5], className:''
+});
+
+// Origin marker — always shown
+L.marker(ORIGIN.coords, { icon: mkIcon('#2563eb') })
+  .bindTooltip('Stratford', { direction:'top', permanent:false })
+  .addTo(map);
+
+let destMarker = null;
+let activePolylines = {};
+
+// ────────────────────────────────────────────────────────────────────
+// STATE
+// ────────────────────────────────────────────────────────────────────
+
+let currentDest = 'emirates';
+let currentTab  = 'health';
+let selectedId  = null;
+
+// ────────────────────────────────────────────────────────────────────
+// TAB
+// ────────────────────────────────────────────────────────────────────
+
+function setTab(btn) {
+  document.querySelectorAll('.mode-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentTab = btn.dataset.tab;
+  selectedId = null;
+  renderSidebar();
+  updateMapLines();
+}
+
+// ────────────────────────────────────────────────────────────────────
+// DESTINATION CHANGE
+// ────────────────────────────────────────────────────────────────────
+
+function onDestChange() {
+  currentDest = document.getElementById('dest-select').value;
+  selectedId  = null;
+  rebuildMap();
+  renderSidebar();
+}
+
+function rebuildMap() {
+  // Remove old polylines
+  Object.values(activePolylines).forEach(pl => map.removeLayer(pl));
+  activePolylines = {};
+
+  // Remove old dest marker
+  if (destMarker) { map.removeLayer(destMarker); destMarker = null; }
+
+  const dest = DESTINATIONS[currentDest];
+
+  // Dest marker
+  destMarker = L.marker(dest.coords, { icon: mkIcon('#dc2626') })
+    .bindTooltip(dest.name, { direction:'top', permanent:false })
+    .addTo(map);
+
+  // Polylines
+  dest.routes.forEach(route => {
+    const pl = L.polyline(route.coords, {
+      color: route.health.color,
+      weight: 4,
+      opacity: 0.55,
+      lineCap: 'round',
+      lineJoin: 'round',
+    }).addTo(map);
+
+    pl.bindPopup(`
+      <div class="tt">
+        <div class="tt-name">${route.icon} ${route.mode}</div>
+        <div class="tt-health" style="color:${route.health.color}">● ${route.health.label}</div>
+        <div class="tt-sub">PM2.5 ${route.avgPM25} µg/m³ · ${route.time} min</div>
+      </div>
+    `, { maxWidth: 210 });
+
+    pl.on('click', () => selectRoute(route.id));
+    activePolylines[route.id] = pl;
+  });
+
+  // Fit bounds
+  const allCoords = [ORIGIN.coords, ...dest.routes.flatMap(r => r.coords)];
+  map.fitBounds(L.latLngBounds(allCoords).pad(0.12));
+}
+
+// ────────────────────────────────────────────────────────────────────
+// SELECT ROUTE
+// ────────────────────────────────────────────────────────────────────
+
+function selectRoute(id) {
+  selectedId = selectedId === id ? null : id;
+  renderSidebar();
+  updateMapLines();
+  if (selectedId) {
+    const route = DESTINATIONS[currentDest].routes.find(r => r.id === id);
+    if (route) map.fitBounds(L.latLngBounds([ORIGIN.coords, ...route.coords]).pad(0.15));
+  } else {
+    const dest = DESTINATIONS[currentDest];
+    const allCoords = [ORIGIN.coords, ...dest.routes.flatMap(r => r.coords)];
+    map.fitBounds(L.latLngBounds(allCoords).pad(0.12));
+  }
+}
+
+// ────────────────────────────────────────────────────────────────────
+// MAP LINE STYLE
+// ────────────────────────────────────────────────────────────────────
+
+function updateMapLines() {
+  const visIds = new Set(getVisible().map(r => r.id));
+  Object.entries(activePolylines).forEach(([id, pl]) => {
+    const isVis  = visIds.has(id);
+    const isSel  = selectedId === id;
+    const noSel  = selectedId === null;
+    if (!isVis)        { pl.setStyle({ opacity:0, weight:0 }); return; }
+    if (noSel)         { pl.setStyle({ weight:4, opacity:0.55 }); pl.bringToBack(); }
+    else if (isSel)    { pl.setStyle({ weight:7, opacity:1.0 }); pl.bringToFront(); }
+    else               { pl.setStyle({ weight:3, opacity:0.15 }); pl.bringToBack(); }
+  });
+}
+
+// ────────────────────────────────────────────────────────────────────
+// FILTER
+// ────────────────────────────────────────────────────────────────────
+
+function getVisible() {
+  const routes = DESTINATIONS[currentDest].routes;
+  if (currentTab === 'health') return [...routes].sort((a,b) => a.avgPM25 - b.avgPM25);
+  return routes.filter(r => r.tab === currentTab);
+}
+
+// ────────────────────────────────────────────────────────────────────
+// RENDER SIDEBAR
+// ────────────────────────────────────────────────────────────────────
+
+function renderSidebar() {
+  const list   = document.getElementById('route-list');
+  const hdr    = document.getElementById('list-header');
+  const routes = getVisible();
+  const maxPM  = Math.max(...DESTINATIONS[currentDest].routes.map(r => r.avgPM25));
+
+  hdr.style.display = currentTab === 'health' ? 'block' : 'none';
+
+  list.querySelectorAll('.route-card').forEach(el => el.remove());
+
+  if (routes.length === 0) {
+    const el = document.createElement('div');
+    el.style.cssText = 'text-align:center;padding:40px 16px;color:#9ca3af;font-size:12px;font-family:DM Mono,monospace';
+    el.textContent = 'No routes for this mode.';
+    list.appendChild(el);
+    return;
+  }
+
+  routes.forEach((route, rank) => {
+    const isSel  = selectedId === route.id;
+    const barW   = Math.max(5, Math.round((route.avgPM25 / maxPM) * 100));
+    const h      = route.health;
+
+    const pills = route.segments.map(s => `
+      <div class="seg-pill">
+        ${s.lineColor ? `<span class="pill-dot" style="background:${s.lineColor}"></span>` : ''}
+        ${s.icon} ${s.label} ${Math.round(s.minutes)}m
+      </div>`).join('');
+
+    const card = document.createElement('div');
+    card.className = 'route-card' + (isSel ? ' selected' : '');
+    card.style.setProperty('--sel-color', h.color);
+    card.onclick = () => selectRoute(route.id);
+
+    card.innerHTML = `
+      <div class="card-stripe" style="background:${h.color}"></div>
+      <div class="card-inner">
+        <div class="card-row1">
+          <div class="card-left">
+            <div class="card-icon">${route.icon}</div>
+            <div>
+              <div class="card-name">${route.mode}</div>
+              <div class="card-time">${route.time} min</div>
+            </div>
+          </div>
+          <div class="card-right">
+            <div class="health-pill" style="background:${h.bg};color:${h.color}">${h.label}</div>
+            ${currentTab==='health' ? `<div class="rank-num">#${rank+1} of ${routes.length}</div>` : ''}
+          </div>
+        </div>
+        <div class="exp-wrap">
+          <div class="exp-top">
+            <span>avg PM2.5</span>
+            <span style="color:${h.color};font-weight:600">${route.avgPM25} µg/m³</span>
+          </div>
+          <div class="exp-track">
+            <div class="exp-fill" style="width:${barW}%;background:${h.color}"></div>
+          </div>
+        </div>
+        <div class="seg-pills">${pills}</div>
+        ${route.note ? `<div class="card-note">↳ ${route.note}</div>` : ''}
+      </div>`;
+
+    list.appendChild(card);
+  });
+}
+
+// ────────────────────────────────────────────────────────────────────
+// INIT
+// ────────────────────────────────────────────────────────────────────
+
+rebuildMap();
+renderSidebar();
+
+</script>
+</body>
+</html>
